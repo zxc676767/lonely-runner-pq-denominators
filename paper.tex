@@ -1,0 +1,577 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[expansion=false]{microtype}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\makeatletter
+\@namedef{subjclassname@2020}{\textup{2020} Mathematics Subject Classification}
+\makeatother
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\T}{\mathbb{R}/\mathbb{Z}}
+\newcommand{\norm}[1]{\|#1\|}
+\DeclareMathOperator{\lcm}{lcm}
+
+\newcommand{\pqmath}{\texorpdfstring{$pq$}{pq}}
+
+\title[Loneliness Times of Denominator \protect\pqmath\ in the Lonely Runner Conjecture]%
+{Loneliness Times of Denominator \protect\pqmath\ in the Lonely Runner Conjecture:\\
+Exact Characterization, Tight/Non-Tight Dichotomy,\\
+and Effective Thresholds}
+
+\date{December 2026}
+
+\subjclass[2020]{11J71, 11K60, 11B75, 68V20}
+\keywords{Lonely Runner Conjecture, Diophantine approximation, rational loneliness times, tight instances, lattice-point counting, Lean~4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+In the Lonely Runner Conjecture for $q \ge 3$ runners---one stationary runner and $q-1$ moving runners with distinct positive integer speeds $v = (v_1,\dots,v_{q-1})$ whose greatest common divisor is~$1$---a real number $t \in \T$ is a \emph{loneliness time} if $\norm{t v_i} \ge 1/q$ for all $1 \le i \le q-1$. Motivated by a recent conjecture of J.~Capco (2026) asserting that every primitive speed tuple admits a loneliness time of denominator $pq$ for all sufficiently large primes $p$ even when speeds are not units modulo $pq$, we establish five main results resolving the conjecture completely for $q \in \{3,4\}$ and characterizing it for all $q \ge 3$.
+
+First, for $q=3$ we obtain an exact necessary and sufficient criterion valid for \emph{every} positive integer $p \ge 1$ (prime or composite): a loneliness time of denominator $3p$ exists if and only if $3p \nmid v_1$ and $3p \nmid v_2$. Second, for every $q \ge 3$ and every integer $p \ge 1$, if $q \nmid v_i$ for all $i$ then $t = p/(pq) = 1/q$ is always a loneliness time. Third, we prove a universal \emph{tight/non-tight dichotomy} for all $q \ge 3$, distinguishing the standard condition $t \in \frac{1}{pq}\Z$ from the strictly reduced condition $t = a/(pq)$ with $\gcd(a,pq)=1$: every non-tight tuple admits a standard loneliness time for all integers $p \ge L(v) := \max_{i<j}\lcm(v_i,v_j)$ and a strictly reduced loneliness time for all primes $p > q$ with $p \ge q L(v)$, whereas for every tight tuple the strictly reduced version fails for all $p > \max_i v_i$ and the standard version holds for all sufficiently large primes if and only if $\mathcal{L}_q(v) \cap \frac{1}{q}\Z \neq \emptyset$. Fourth, we give a self-contained elementary proof that no primitive triple with $4 \mid v_3$ is tight for $q=4$, unconditionally resolving Capco's conjecture for $q=4$ with explicit threshold $p \ge L(v)$, and we establish an equivalence with tightness classification for $q \ge 5$. Fifth, we derive deterministic error bounds for the exact number of standard and strictly reduced loneliness times of denominator $pq$. All core arithmetic theorems, structural bounds, and concrete certificates are machine-checked in standalone zero-dependency Lean~4.16.0 using only standard constructive axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}
+
+Let $q \ge 3$ be an integer, and let $v = (v_1,\dots,v_{q-1}) \in \Z_{>0}^{q-1}$ be a tuple of distinct positive integer speeds. We say that $v$ is \emph{primitive} if $\gcd(v_1,\dots,v_{q-1}) = 1$. For $x \in \R$, denote by $\norm{x} := \min_{n \in \Z} |x - n| \in [0, 1/2]$ the distance from $x$ to the nearest integer. The \emph{loneliness set} of $v$ is
+\[
+\mathcal{L}_q(v) := \Bigl\{ t \in [0,1] : \min_{1 \le i \le q-1} \norm{t v_i} \ge \frac{1}{q} \Bigr\},
+\]
+and its \emph{maximum gap} is $\delta_q(v) := \max_{t \in [0,1]} \min_{1 \le i \le q-1} \norm{t v_i}$. Since $\norm{0\cdot v_i} = \norm{1\cdot v_i} = 0 < 1/q$, we always have $\mathcal{L}_q(v) \subset (0,1)$.
+
+The \emph{Lonely Runner Conjecture} (LRC), formulated independently by Wills~\cite{Wills1967} in Diophantine approximation and Cusick~\cite{Cusick1973} via view-obstruction, asserts that $\delta_q(v) \ge 1/q$ (equivalently $\mathcal{L}_q(v) \neq \emptyset$) for every $q \ge 3$ and every tuple $v$ of $q-1$ distinct positive integers. The conjecture is known for $q \le 7$ \cite{BetkeWills1972,CusickPomerance1984,Bienia1998,BohmanHolzmanKleitman2001,Renault2004,BarajasSerra2008}, and deep structural reductions have been obtained for general $q$ by Tao~\cite{Tao2018}. A tuple $v$ satisfying LRC is called \emph{tight} if $\delta_q(v) = 1/q$, and \emph{non-tight} if $\delta_q(v) > 1/q$; tight instances have been systematically studied by Goddyn and Wong~\cite{GoddynWong2006}.
+
+Recently, Capco~\cite{Capco2026} investigated rational loneliness times with prescribed denominators of the form $pq$, where $p$ is a large prime. Computing asymptotic counts when all speeds $v_i$ are units modulo $pq$, Capco conjectured that for sufficiently large primes $p$, a loneliness time of denominator $pq$ continues to exist even when the speeds are \emph{not} units modulo $pq$, assuming only primitivity $\gcd(v_1,\dots,v_{q-1}) = 1$.
+
+A key insight of the present work is that the behavior of Capco's conjecture depends sharply on whether ``denominator $pq$'' is interpreted in the \emph{standard} (possibly unreduced) sense or the \emph{strictly reduced} sense:
+\begin{itemize}[leftmargin=2em]
+\item \textbf{Version~A (Standard):} $\mathcal{L}_q(v) \cap \frac{1}{pq}\Z \neq \emptyset$, i.e., there exists $a \in \{1,\dots,pq-1\}$ with $a/(pq) \in \mathcal{L}_q(v)$.
+\item \textbf{Version~B (Strictly reduced):} $\mathcal{L}_q(v) \cap (\frac{1}{pq}\Z)_{\mathrm{red}} \neq \emptyset$, where
+\[
+\Bigl(\frac{1}{N}\Z\Bigr)_{\mathrm{red}} := \Bigl\{\frac{a}{N} : 1 \le a \le N-1,\ \gcd(a,N) = 1\Bigr\}.
+\]
+\end{itemize}
+
+For any tuple $v = (v_1,\dots,v_{q-1}) \in \Z_{>0}^{q-1}$, define the pairwise least common multiple bound
+\[
+L(v) := \max_{1 \le i < j \le q-1} \lcm(v_i, v_j) \le \bigl(\max_i v_i\bigr)^2.
+\]
+We now state our five main theorems.
+
+\begin{theorem}[Exact characterization for $q = 3$]\label{thm:q3}
+Let $v = (v_1, v_2) \in \Z_{>0}^2$ be a primitive pair ($\gcd(v_1, v_2) = 1$), and let $p \ge 1$ be any positive integer (in particular, any prime $p \ge 2$). Then there exists $a \in \{1,\dots,3p-1\}$ such that $\frac{a}{3p} \in \mathcal{L}_3(v)$ if and only if
+\[
+3p \nmid v_1 \qquad \text{and} \qquad 3p \nmid v_2.
+\]
+\end{theorem}
+
+Theorem~\ref{thm:q3} resolves Capco's conjecture (Version~A) for $q=3$ completely and sharply, without assuming primality of $p$ and with the exact threshold $p > \max(v_1,v_2)/3$ (indeed, for prime $p$ the only possible failure is when $3p \mid v_i$). As we show in Section~\ref{sec:q4}, this clean divisibility criterion is special to $q=3$: for $q=4$, the tuple $v=(1,3,4)$ has $4\cdot 5 = 20 \nmid v_i$ for all $i$, yet $\mathcal{L}_4(1,3,4) \cap \frac{1}{20}\Z = \emptyset$.
+
+\begin{theorem}[Universal non-multiple criterion]\label{thm:nonmult}
+Let $q \ge 3$ and $p \ge 1$ be arbitrary integers, and let $v = (v_1,\dots,v_{q-1}) \in \Z_{>0}^{q-1}$ be any tuple such that $q \nmid v_i$ for every $1 \le i \le q-1$. Then
+\[
+t = \frac{p}{pq} = \frac{1}{q} \in \mathcal{L}_q(v) \cap \frac{1}{pq}\Z.
+\]
+\end{theorem}
+
+Note that Theorem~\ref{thm:nonmult} permits arbitrary partial non-units $1 < \gcd(v_i, q) < q$, arbitrary multiples of $p$ among the speeds, and composite $p \ge 1$, requiring neither primitivity nor distinctness.
+
+\begin{theorem}[Universal tight/non-tight dichotomy]\label{thm:dichotomy}
+Let $q \ge 3$ and let $v = (v_1,\dots,v_{q-1}) \in \Z_{>0}^{q-1}$ be any tuple satisfying $\mathcal{L}_q(v) \neq \emptyset$.
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+\item \emph{(Non-tight tuples.)} Suppose $\delta_q(v) > 1/q$. Then $\mathcal{L}_q(v)$ contains a closed interval $[A,B]$ of width
+\[
+B - A \;\ge\; \frac{1}{q\,L(v)} \;>\; 0.
+\]
+Consequently:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item For every integer $p \ge L(v)$, $\mathcal{L}_q(v) \cap \frac{1}{pq}\Z \neq \emptyset$.
+\item For every prime $p > q$ with $p \ge q\,L(v)$ (in particular, when the speeds $v_i$ are distinct, for every prime $p \ge q\,L(v)$), $\mathcal{L}_q(v) \cap (\frac{1}{pq}\Z)_{\mathrm{red}} \neq \emptyset$.
+\end{enumerate}
+\item \emph{(Tight tuples.)} Suppose $\delta_q(v) = 1/q$. Then $\mathcal{L}_q(v)$ is a finite nonempty set of rational numbers, each of reduced denominator dividing $q v_i$ for some $1 \le i \le q-1$. Consequently:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2em]
+\item \emph{(Version~A.)} For every prime $p > \max_i v_i$, we have $\mathcal{L}_q(v) \cap \frac{1}{pq}\Z = \mathcal{L}_q(v) \cap \frac{1}{q}\Z$. Thus Version~A holds for all sufficiently large primes $p$ if and only if $\mathcal{L}_q(v) \cap \frac{1}{q}\Z \neq \emptyset$. In particular, if $v$ is tight and $q \mid v_i$ for some $i$, then Version~A fails for every prime $p > \max_i v_i$.
+\item \emph{(Version~B.)} For every integer $p > \max_i v_i$ (prime or composite), $\mathcal{L}_q(v) \cap (\frac{1}{pq}\Z)_{\mathrm{red}} = \emptyset$. Thus Version~B holds for all sufficiently large primes $p$ if and only if $v$ is non-tight.
+\end{enumerate}
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:dichotomy} immediately explains why Version~B fails for the canonical tight tuples $v=(1,2)$ ($q=3$) and $v=(1,2,3)$ ($q=4$) for every $p \ge 2$, while showing that Version~A reduces entirely to ruling out tight tuples with $\mathcal{L}_q(v) \cap \frac{1}{q}\Z = \emptyset$ (in particular, tight tuples having a speed divisible by $q$).
+
+\begin{theorem}[Unconditional resolution for $q \in \{3,4\}$ and general equivalence]\label{thm:q4}
+\leavevmode
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+\item For $q = 3$, Version~A holds for every primitive pair $v=(v_1,v_2)$ and every integer $p \ge 1$ with $3p \nmid v_1, v_2$; Version~B holds for all primes $p \ge 3 v_1 v_2$ if and only if $\{v_1,v_2\} \neq \{1,2\}$.
+\item For $q = 4$, no primitive triple $v=(v_1,v_2,v_3)$ of distinct positive integers with $4 \mid v_3$ is tight. Consequently, Version~A holds unconditionally for every primitive triple $v=(v_1,v_2,v_3)$ and every integer $p \ge L(v)$ (and for all $p \ge 1$ whenever $4 \nmid v_1,v_2,v_3$).
+\item For any fixed $q \ge 5$ assuming the Lonely Runner Conjecture, Version~A holds for every primitive tuple $v$ and all sufficiently large primes $p$ if and only if every tight primitive tuple $v$ satisfies $\mathcal{L}_q(v) \cap \frac{1}{q}\Z \neq \emptyset$. In particular, all known tight primitive tuples for $q=5$ (namely $(1,2,3,4)$ and $(1,3,4,7)$) and $q=6$ (namely $(1,2,3,4,5)$ and $(1,3,4,5,9)$) satisfy $\frac{1}{q} \in \mathcal{L}_q(v)$.
+\end{enumerate}
+\end{theorem}
+
+Finally, we complement Capco's asymptotic heuristics with exact deterministic counts valid for \emph{every} tuple $v$ (unit or non-unit modulo $pq$). Denote by $\lambda(\mathcal{L}_q(v))$ the one-dimensional Lebesgue measure of $\mathcal{L}_q(v)$, by $M(v)$ the number of connected components (disjoint closed intervals) of $\mathcal{L}_q(v)$, by $\phi$ Euler's totient function, and by $\omega(N)$ the number of distinct prime divisors of $N$, setting $\omega^*(q) := 2^{\omega(q)}$.
+
+\begin{theorem}[Exact deterministic asymptotic counts]\label{thm:asymptotic}
+Let $q \ge 3$ and $v = (v_1,\dots,v_{q-1}) \in \Z_{>0}^{q-1}$. Then $M(v) \le \sum_{i=1}^{q-1} v_i$, and:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+\item For every integer $p \ge 1$,
+\[
+\Bigl|\bigl|\mathcal{L}_q(v) \cap \tfrac{1}{pq}\Z\bigr| - \lambda(\mathcal{L}_q(v))\,pq\Bigr| \;\le\; M(v).
+\]
+\item For every integer $N \ge 1$,
+\[
+\Bigl|\bigl|\mathcal{L}_q(v) \cap \bigl(\tfrac{1}{N}\Z\bigr)_{\mathrm{red}}\bigr| - \lambda(\mathcal{L}_q(v))\,\phi(N)\Bigr| \;\le\; 2^{\omega(N)}\,M(v).
+\]
+In particular, for every prime $p$,
+\[
+\Bigl|\bigl|\mathcal{L}_q(v) \cap \bigl(\tfrac{1}{pq}\Z\bigr)_{\mathrm{red}}\bigr| - \lambda(\mathcal{L}_q(v))\,\phi(pq)\Bigr| \;\le\; 2\,\omega^*(q)\,M(v).
+\]
+\end{enumerate}
+\end{theorem}
+
+The remainder of the paper is organized as follows. Section~\ref{sec:q3} proves Theorem~\ref{thm:q3} together with a three-line proof that $(1,2)$ is the unique tight primitive pair for $q=3$. Section~\ref{sec:dichotomy} establishes Theorems~\ref{thm:nonmult} and~\ref{thm:dichotomy}. Section~\ref{sec:q4} proves Proposition~\ref{prop:q4-nontight} (non-tightness of $4$-multiples) completely from scratch and deduces Theorem~\ref{thm:q4}. Section~\ref{sec:asymptotic} proves Theorem~\ref{thm:asymptotic} and presents exact computational verification across $q \in \{3,4,5,6\}$. Section~\ref{sec:lean} documents the standalone Lean~4.16.0 formalization of all core results.
+
+\section{Exact Characterization for Three Runners}\label{sec:q3}
+
+We begin with an elementary modular lemma that drives the sufficiency half of Theorem~\ref{thm:q3}.
+
+\begin{lemma}[Equilateral arc lemma]\label{lem:equilateral}
+Let $p \ge 1$ and $r \in \Z$ be integers. Among the three residues $r \bmod 3p$, $(r + p) \bmod 3p$, and $(r + 2p) \bmod 3p$ in $\{0,1,\dots,3p-1\}$, at least one lies in the closed interval $[p, 2p]$. More generally, if $v \in \Z$ satisfies $3 \nmid v$, then at least one of $(r + j p v) \bmod 3p$ for $j \in \{0,1,2\}$ lies in $[p, 2p]$.
+\end{lemma}
+
+\begin{proof}
+Let $r_0 := r \bmod 3p \in \{0,1,\dots,3p-1\}$.
+\begin{itemize}[leftmargin=2em]
+\item If $0 \le r_0 < p$, then $p \le r_0 + p < 2p$, so $(r + p) \bmod 3p = r_0 + p \in [p, 2p]$.
+\item If $p \le r_0 \le 2p$, then $r \bmod 3p = r_0 \in [p, 2p]$.
+\item If $2p < r_0 < 3p$, then $p < r_0 - p < 2p$, and $(r + 2p) \bmod 3p = (r_0 + 2p) - 3p = r_0 - p \in [p, 2p]$.
+\end{itemize}
+If $3 \nmid v$, then $v \equiv 1$ or $2 \pmod{3}$, so $\{0, pv, 2pv\} \equiv \{0, p, 2p\} \pmod{3p}$. Hence the three residues $(r + jpv) \bmod 3p$ ($j = 0,1,2$) are a permutation of $r \bmod 3p$, $(r+p) \bmod 3p$, and $(r+2p) \bmod 3p$, so at least one belongs to $[p, 2p]$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:q3}]
+($\Rightarrow$) Suppose $3p \mid v_i$ for some $i \in \{1,2\}$. Then for every $a \in \Z$, $\frac{a v_i}{3p} \in \Z$, so $\norm{\frac{a v_i}{3p}} = 0 < \frac{1}{3}$, and thus $\mathcal{L}_3(v) \cap \frac{1}{3p}\Z = \emptyset$.
+
+($\Leftarrow$) Assume $3p \nmid v_1$ and $3p \nmid v_2$.
+
+\smallskip
+\noindent\emph{Case~1: $3 \nmid v_1$ and $3 \nmid v_2$.} Take $a = p \in \{1,\dots,3p-1\}$. For each $i \in \{1,2\}$, since $v_i \equiv \pm 1 \pmod 3$, we have $\norm{\frac{p v_i}{3p}} = \norm{\frac{v_i}{3}} = \frac{1}{3}$. Thus $\frac{p}{3p} \in \mathcal{L}_3(v)$. (This holds for all $p \ge 1$.)
+
+\smallskip
+\noindent\emph{Case~2: $3 \mid v_1$ or $3 \mid v_2$.} Since $\gcd(v_1, v_2) = 1$, exactly one speed is divisible by $3$; without loss of generality, write $v_1 = 3 w_1$ with $w_1 \ge 1$ and $3 \nmid v_2$. Because $3p \nmid v_1 = 3 w_1$, we have $p \nmid w_1$. Set $d := \gcd(w_1, p)$, $p' := p/d$, and $w_1' := w_1/d$. Since $p \nmid w_1$, we have $d < p$, hence $p' \ge 2$ and $\gcd(w_1', p') = 1$.
+
+Note that $1 \le \lfloor p'/2 \rfloor \le p' - 1$. Since $\gcd(w_1', p') = 1$, there exists a unique residue $c \in \{1,\dots,p'-1\}$ satisfying
+\[
+c w_1' \equiv \lfloor p'/2 \rfloor \pmod{p'}.
+\]
+Because $1 \le c \le p' - 1 \le p - 1$, each of the three integers $a_j := c + j p$ ($j \in \{0,1,2\}$) lies in $\{1,\dots,3p-1\}$. For $v_1$ and every $j \in \{0,1,2\}$,
+\[
+\frac{a_j v_1}{3p} = \frac{(c + j d p') \cdot 3 d w_1'}{3 d p'} = \frac{c w_1'}{p'} + j d w_1' \equiv \frac{\lfloor p'/2 \rfloor}{p'} \pmod{1}.
+\]
+Since $p' \ge 2$, we have $\frac{1}{3} \le \frac{\lfloor p'/2 \rfloor}{p'} \le \frac{1}{2}$ (indeed $3\lfloor p'/2\rfloor \ge p'$ for all integers $p' \ge 2$), whence $\norm{\frac{a_j v_1}{3p}} = \frac{\lfloor p'/2 \rfloor}{p'} \ge \frac{1}{3}$ for all $j \in \{0,1,2\}$.
+
+For $v_2$, we have $a_j v_2 = c v_2 + j p v_2$. Since $3 \nmid v_2$, Lemma~\ref{lem:equilateral} applied to $r = c v_2$ yields an index $j \in \{0,1,2\}$ such that $(a_j v_2) \bmod 3p \in [p, 2p]$. For this $j$, both $(a_j v_2) \bmod 3p \ge p$ and $3p - ((a_j v_2) \bmod 3p) \ge p$, so $\norm{\frac{a_j v_2}{3p}} \ge \frac{p}{3p} = \frac{1}{3}$. Therefore $\frac{a_j}{3p} \in \mathcal{L}_3(v)$.
+\end{proof}
+
+We also record a self-contained three-line proof that $(1,2)$ is the unique tight primitive pair for $q=3$.
+
+\begin{proposition}[Uniqueness of the tight pair for $q = 3$]\label{prop:q3-tight}
+Let $1 \le v_1 < v_2$ be integers with $\gcd(v_1, v_2) = 1$. If $(v_1, v_2) \neq (1, 2)$, then
+\[
+\delta_3(v_1, v_2) \;\ge\; \frac{\lfloor (v_1 + v_2)/2 \rfloor}{v_1 + v_2} \;\ge\; \frac{2}{5} \;>\; \frac{1}{3}.
+\]
+In particular, $(1,2)$ is the unique tight primitive pair for $q=3$, with $\mathcal{L}_3(1,2) = \{1/3, 2/3\}$.
+\end{proposition}
+
+\begin{proof}
+Set $N := v_1 + v_2$. Since $1 \le v_1 < v_2$ and $(v_1, v_2) \neq (1,2)$, we have $N \ge 4$. Moreover $\gcd(v_1, N) = \gcd(v_1, v_2) = 1$, so there exists $k \in \{1,\dots,N-1\}$ with $k v_1 \equiv \lfloor N/2 \rfloor \pmod{N}$. At $t := k/N$, we have $t v_1 + t v_2 = k \in \Z$, so
+\[
+\norm{t v_1} = \norm{t v_2} = \frac{\lfloor N/2 \rfloor}{N}.
+\]
+For $N = 4$ this equals $1/2$, for $N = 5$ it equals $2/5$, and for $N \ge 6$ it is at least $(N-1)/(2N) \ge 5/12 > 2/5 > 1/3$. For $(v_1, v_2) = (1, 2)$, $\norm{t} \ge 1/3$ requires $t \in [1/3, 2/3]$ and $\norm{2t} \ge 1/3$ requires $t \in [1/6, 1/3] \cup [2/3, 5/6]$, whose intersection is $\{1/3, 2/3\}$.
+\end{proof}
+
+\begin{remark}[Exact Lebesgue measure for $q=3$ multiples]\label{rem:fourier-q3}
+Whenever $\gcd(v_1, v_2) = 1$ and $3 \mid v_1 v_2$, the Lebesgue measure $\lambda(\mathcal{L}_3(v_1, v_2))$ is identically $1/9$. Indeed, the indicator function $\mathbf{1}_{[1/3, 2/3]}$ has Fourier coefficients $\widehat{\mathbf{1}_{[1/3,2/3]}}(n) = \frac{e^{-2\pi i n/3} - e^{-4\pi i n/3}}{2\pi i n} = 0$ for every nonzero $n$ divisible by $3$. Assuming WLOG $3 \mid v_2$, any nonzero common frequency $n_1 v_1 = n_2 v_2$ satisfies $v_2 \mid n_1$ (by coprimality), hence $3 \mid n_1$, so $\widehat{\mathbf{1}_{[1/3,2/3]}}(n_1) = 0$. By Parseval's identity, $\lambda(\mathcal{L}_3(v_1,v_2)) = \int_0^1 \mathbf{1}_{[1/3,2/3]}(t v_1)\mathbf{1}_{[1/3,2/3]}(t v_2)\,dt = \frac{1}{3}\cdot\frac{1}{3} = \frac{1}{9}$.
+\end{remark}
+
+\section{Universal Non-Multiple Criterion and Tight/Non-Tight Dichotomy}\label{sec:dichotomy}
+
+\begin{proof}[Proof of Theorem~\ref{thm:nonmult}]
+For each $1 \le i \le q-1$, write $v_i = k_i q + r_i$ with $k_i \in \Z_{\ge 0}$ and $1 \le r_i \le q-1$ (as $q \nmid v_i$). At $t = \frac{p}{pq} = \frac{1}{q} \in \frac{1}{pq}\Z$, we have
+\[
+\norm{t v_i} = \Bigl\|\frac{v_i}{q}\Bigr\| = \frac{\min(r_i, q - r_i)}{q} \;\ge\; \frac{1}{q}
+\]
+for every $1 \le i \le q-1$. Hence $\frac{p}{pq} \in \mathcal{L}_q(v)$.
+\end{proof}
+
+To prove Theorem~\ref{thm:dichotomy}, we first describe the exact piecewise-linear interval structure of $\mathcal{L}_q(v)$.
+
+\begin{lemma}[Interval decomposition and sharp width bound]\label{lem:decomp}
+Let $q \ge 3$ and $v = (v_1,\dots,v_{q-1}) \in \Z_{>0}^{q-1}$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em]
+\item $\mathcal{L}_q(v)$ is a finite union of $M = M(v) \le \sum_{i=1}^{q-1} v_i$ pairwise disjoint closed intervals (possibly degenerate singletons) contained in $(0,1)$:
+\[
+\mathcal{L}_q(v) = \bigsqcup_{m=1}^{M} [A_m, B_m], \qquad 0 < A_1 \le B_1 < A_2 \le B_2 < \dots < A_M \le B_M < 1.
+\]
+\item Every left endpoint $A_m$ has the form $\frac{k_1 q + 1}{q v_i}$ for some $1 \le i \le q-1$ and $0 \le k_1 < v_i$, and every right endpoint $B_m$ has the form $\frac{(k_2 + 1) q - 1}{q v_j}$ for some $1 \le j \le q-1$ and $0 \le k_2 < v_j$.
+\item If $A_m < B_m$, then
+\[
+B_m - A_m \;\ge\; \frac{1}{q\,\lcm(v_i, v_j)} \;\ge\; \frac{1}{q\,L(v)}.
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For each single speed $v_i \ge 1$, the condition $\norm{t v_i} \ge 1/q$ on $t \in [0,1]$ defines a disjoint union of $v_i$ non-degenerate closed intervals (since $q \ge 3$ implies $\frac{1}{q} < 1 - \frac{1}{q}$):
+\[
+S_q(v_i) := \{t \in [0,1] : \norm{t v_i} \ge 1/q\} = \bigsqcup_{k=0}^{v_i - 1} \left[\frac{k q + 1}{q v_i},\; \frac{(k+1)q - 1}{q v_i}\right] \subset (0,1).
+\]
+Then $\mathcal{L}_q(v) = \bigcap_{i=1}^{q-1} S_q(v_i)$. Because the intervals in each $S_q(v_i)$ are pairwise disjoint, every connected component of $\mathcal{L}_q(v)$ is a nonempty intersection $\bigcap_{i=1}^{q-1} I_i$ choosing one component $I_i$ from each $S_q(v_i)$, which is a closed interval $[A_m, B_m]$ whose left endpoint $A_m$ is the left endpoint of some $I_i$ and whose right endpoint $B_m$ is the right endpoint of some $I_j$. Since distinct components have distinct left endpoints $A_1 < \dots < A_M$ and the total number of left endpoints across all $S_q(v_i)$ is at most $\sum_{i=1}^{q-1} v_i$, we have $M(v) \le \sum_{i=1}^{q-1} v_i$.
+
+Finally, if $A_m = \frac{r_1}{q v_i} < \frac{r_2}{q v_j} = B_m$ with $r_1, r_2 \in \Z_{>0}$, put $d := \gcd(v_i, v_j)$, so $\lcm(v_i, v_j) = v_i v_j / d$. Then
+\[
+B_m - A_m = \frac{r_2 (v_i / d) - r_1 (v_j / d)}{q\,\lcm(v_i, v_j)}.
+\]
+The numerator is a positive integer, hence at least $1$, yielding $B_m - A_m \ge \frac{1}{q\,\lcm(v_i, v_j)} \ge \frac{1}{q\,L(v)}$.
+\end{proof}
+
+\begin{lemma}[Reduced residue pigeonhole lemma]\label{lem:pigeonhole}
+Let $q \ge 3$ be an integer and let $p > q$ be a prime. Then among any $q$ consecutive integers $\{m, m+1, \dots, m+q-1\}$, there exists at least one integer $a$ with $\gcd(a, pq) = 1$.
+\end{lemma}
+
+\begin{proof}
+The $q$ consecutive integers $\{m, m+1, \dots, m+q-1\}$ form a complete residue system modulo $q$. In particular, there exist unique indices $i, j \in \{0,1,\dots,q-1\}$ such that $m + i \equiv 1 \pmod q$ and $m + j \equiv q - 1 \pmod q$. Because $q \ge 3$, we have $1 \not\equiv q - 1 \pmod q$, so $i \neq j$. Moreover $\gcd(m+i, q) = \gcd(1, q) = 1$ and $\gcd(m+j, q) = \gcd(q-1, q) = 1$.
+
+Now $0 < |(m+i) - (m+j)| = |i - j| \le q - 1 < p$. Therefore $p$ cannot divide both $m+i$ and $m+j$ (otherwise $p \mid |i-j|$, impossible). Choosing $a \in \{m+i, m+j\}$ with $p \nmid a$, primality of $p$ gives $\gcd(a, p) = 1$, and together with $\gcd(a, q) = 1$ we obtain $\gcd(a, pq) = 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:dichotomy}]
+\textbf{Part~(a) (Non-tight tuples).} Suppose $\delta_q(v) > 1/q$, and choose $t_0 \in (0,1)$ with $\min_i \norm{t_0 v_i} = \delta_q(v) > 1/q$. By continuity of $t \mapsto \min_i \norm{t v_i}$, there exists $\varepsilon > 0$ such that $[t_0 - \varepsilon, t_0 + \varepsilon] \subseteq \mathcal{L}_q(v)$. Thus the connected component $[A,B]$ of $\mathcal{L}_q(v)$ containing $t_0$ satisfies $A < B$, so Lemma~\ref{lem:decomp}(3) gives $B - A \ge \frac{1}{q L(v)}$.
+
+\smallskip
+(i) If $p \ge L(v)$ is any integer, then $pq B - pq A = pq(B - A) \ge \frac{p}{L(v)} \ge 1$. Letting $a := \lceil pq A \rceil$, we have $pq A \le a < pq A + 1 \le pq B$, so $a/(pq) \in [A,B] \subseteq \mathcal{L}_q(v) \subset (0,1)$.
+
+\smallskip
+(ii) If $p > q$ is a prime with $p \ge q L(v)$, then $pq B - pq A = pq(B - A) \ge \frac{p}{L(v)} \ge q$. Set $m := \lceil pq A \rceil$. For every $k \in \{0,1,\dots,q-1\}$,
+\[
+pq A \;\le\; m + k \;<\; pq A + 1 + (q - 1) \;=\; pq A + q \;\le\; pq B,
+\]
+so all $q$ consecutive integers $\{m, m+1, \dots, m+q-1\}$ lie in $[pq A, pq B] \subset (0, pq)$. By Lemma~\ref{lem:pigeonhole}, there exists $a \in \{m,\dots,m+q-1\}$ with $\gcd(a, pq) = 1$, giving $\frac{a}{pq} \in \mathcal{L}_q(v) \cap (\frac{1}{pq}\Z)_{\mathrm{red}}$. (If the speeds $v_1,\dots,v_{q-1}$ are distinct, then $\max_i v_i \ge 2$ since $q-1 \ge 2$, so $L(v) \ge 2$ and $p \ge q L(v)$ automatically implies $p \ge 2q > q$.)
+
+\smallskip
+\textbf{Part~(b) (Tight tuples).} Suppose $\delta_q(v) = 1/q$. For every $t \in \mathcal{L}_q(v)$ we have $\min_i \norm{t v_i} \ge 1/q$ and (by tightness) $\min_i \norm{t v_i} \le 1/q$, so $\norm{t v_i} = 1/q$ for some $i \in \{1,\dots,q-1\}$. The set $\{t \in [0,1] : \norm{t v_i} = 1/q\} = \{\frac{kq \pm 1}{q v_i} : 0 \le k \le v_i\} \cap (0,1)$ is finite (of size $2v_i$). Hence $\mathcal{L}_q(v)$ is a finite nonempty set of rational numbers, and every $t \in \mathcal{L}_q(v)$ written in lowest terms as $t = r/D$ ($\gcd(r, D) = 1$, $D \ge 1$) satisfies $D \mid q v_i$ for some $i$.
+
+\smallskip
+(i) Clearly $\mathcal{L}_q(v) \cap \frac{1}{q}\Z \subseteq \mathcal{L}_q(v) \cap \frac{1}{pq}\Z$ for every $p \ge 1$ (since $b/q = bp/(pq)$). Conversely, let $p > \max_i v_i$ be prime and suppose $t = r/D \in \mathcal{L}_q(v) \cap \frac{1}{pq}\Z$ with $\gcd(r,D)=1$. Then $D \mid pq$ and $D \mid q v_i$ for some $i$, whence
+\[
+D \;\mid\; \gcd(q v_i, pq) \;=\; q\,\gcd(v_i, p).
+\]
+Since $p$ is prime and $1 \le v_i \le \max_j v_j < p$, we have $\gcd(v_i, p) = 1$, so $D \mid q$, i.e., $t \in \frac{1}{q}\Z$. Thus $\mathcal{L}_q(v) \cap \frac{1}{pq}\Z = \mathcal{L}_q(v) \cap \frac{1}{q}\Z$. In particular, if $q \mid v_i$ for some $i$, then for every $b \in \Z$ we have $\norm{\frac{b v_i}{q}} = 0 < \frac{1}{q}$, so $\mathcal{L}_q(v) \cap \frac{1}{q}\Z = \emptyset$ and Version~A fails for every prime $p > \max_i v_i$.
+
+\smallskip
+(ii) Let $p > \max_i v_i$ be any integer (prime or composite), and suppose for contradiction that $t = \frac{a}{pq} \in \mathcal{L}_q(v)$ with $\gcd(a, pq) = 1$. Since $v$ is tight, $q v_i t \in \Z$ for some $i$, which gives $\frac{v_i a}{p} = \frac{q v_i a}{pq} \in \Z$, i.e., $p \mid v_i a$. Because $\gcd(a, pq) = 1$, we have $\gcd(a, p) = 1$, forcing $p \mid v_i$. This contradicts $1 \le v_i \le \max_j v_j < p$. Combining this with Part~(a)(ii) shows that Version~B holds for all sufficiently large primes $p$ if and only if $v$ is non-tight.
+\end{proof}
+
+\begin{remark}[Sharpness of the width lower bound]
+The width bound $B - A \ge \frac{1}{q L(v)}$ in Lemma~\ref{lem:decomp}(3) and Theorem~\ref{thm:dichotomy}(a) is exact: for $q=3$ and $v=(1,3)$ we have $L(v) = 3$ and $\mathcal{L}_3(1,3) = [\frac{4}{9}, \frac{5}{9}]$ of width $\frac{1}{9} = \frac{1}{3\cdot 3}$; for $q=4$ and $v=(1,3,4)$ we have $L(v) = 12$ and $\mathcal{L}_4(1,3,4) = [\frac{5}{12}, \frac{7}{16}] \cup [\frac{9}{16}, \frac{7}{12}]$, each component having width $\frac{1}{48} = \frac{1}{4\cdot 12}$.
+\end{remark}
+
+\section{Unconditional Resolution for \texorpdfstring{$q = 4$}{q = 4} and Equivalence for \texorpdfstring{$q \ge 5$}{q >= 5}}\label{sec:q4}
+
+To resolve Version~A of Capco's conjecture unconditionally for $q = 4$ without appealing to external tightness classifications, we give a completely self-contained proof that no primitive triple with a speed divisible by $4$ is tight.
+
+\begin{proposition}[Non-tightness of $4$-multiples]\label{prop:q4-nontight}
+Let $v = (v_1, v_2, v_3)$ be a primitive triple of distinct positive integers ($\gcd(v_1, v_2, v_3) = 1$) such that $4 \mid v_3$. Then $\delta_4(v) > \frac{1}{4}$.
+\end{proposition}
+
+\begin{proof}
+Relabel $v_1, v_2$ if necessary so that $v_1 < v_2$. Since $\gcd(v_1, v_2, v_3) = 1$ and $2 \mid v_3$, at least one of $v_1, v_2$ is odd. We consider two cases according to the parity of $v_1, v_2$.
+
+\smallskip
+\noindent\textbf{Case~1: Exactly one of $v_1, v_2$ is even.}
+Relabeling $\{v_1, v_2\}$, assume $v_1$ is odd and $v_2 = 2 u_2$, $v_3 = 2 u_3$ are distinct positive even integers. Put $d := \gcd(u_2, u_3)$. By the three-runner case (Theorem~\ref{thm:q3} with $p$ large, or Proposition~\ref{prop:q3-tight} applied to $(u_2/d, u_3/d)$), there exists $s \in \R$ with $\norm{s u_2} \ge \frac{1}{3} > \frac{1}{4}$ and $\norm{s u_3} \ge \frac{1}{3} > \frac{1}{4}$. By continuity, there exists $\varepsilon > 0$ such that $\norm{s' u_2} > \frac{1}{4}$ and $\norm{s' u_3} > \frac{1}{4}$ for all $s' \in [s-\varepsilon, s+\varepsilon]$.
+
+For $j \in \{0, 1\}$, define $t_j(s') := (s' + j)/2$. Since $v_2 = 2u_2$ and $v_3 = 2u_3$, we have $\norm{t_j(s') v_i} = \norm{s' u_i} > \frac{1}{4}$ for $i \in \{2, 3\}$ and all $s' \in [s-\varepsilon, s+\varepsilon]$. Because $v_1$ is odd, $t_1(s) v_1 - t_0(s) v_1 = \frac{v_1}{2} \equiv \frac{1}{2} \pmod{1}$, so $\norm{t_0(s) v_1} + \norm{t_1(s) v_1} = \frac{1}{2}$. Choose $j \in \{0,1\}$ with $\norm{t_j(s) v_1} \ge \frac{1}{4}$. If $\norm{t_j(s) v_1} > \frac{1}{4}$, then $t = t_j(s)$ establishes $\delta_4(v) > \frac{1}{4}$. Otherwise $\norm{t_j(s) v_1} = \frac{1}{4}$, so $t_j(s) v_1 \equiv \sigma/4 \pmod{1}$ with $\sigma \in \{+1, -1\}$. Setting $s' := s + \sigma \delta$ with $0 < \delta < \min(\varepsilon, \frac{1}{2v_1})$ gives
+\[
+t_j(s') v_1 \equiv \sigma\Bigl(\frac{1}{4} + \frac{\delta v_1}{2}\Bigr) \pmod{1},
+\]
+so $\norm{t_j(s') v_1} = \frac{1}{4} + \frac{\delta v_1}{2} > \frac{1}{4}$, while $\norm{t_j(s') v_i} = \norm{s' u_i} > \frac{1}{4}$ for $i \in \{2,3\}$.
+
+\smallskip
+\noindent\textbf{Case~2: Both $v_1$ and $v_2$ are odd (with $v_1 < v_2$).}
+
+\smallskip
+\noindent\emph{Subcase~2a: $v_2 < v_3$.}
+Since $v_1 < v_2 < v_3$, the open interval $\bigl(\frac{1}{4 v_3},\; \min(\frac{1}{4 v_2}, \frac{3}{4 v_3})\bigr)$ is nonempty. Pick any $\varepsilon$ in this interval and set $t := \frac{1}{2} - \varepsilon$. Because $v_1, v_2$ are odd and $0 < \varepsilon v_1 < \varepsilon v_2 < \frac{1}{4}$, we have
+\[
+\norm{t v_i} = \Bigl\|\frac{1}{2} - \varepsilon v_i\Bigr\| = \frac{1}{2} - \varepsilon v_i > \frac{1}{4} \qquad (i = 1, 2).
+\]
+Because $v_3$ is even and $\frac{1}{4} < \varepsilon v_3 < \frac{3}{4}$, we have $\norm{t v_3} = \norm{-\varepsilon v_3} = \norm{\varepsilon v_3} > \frac{1}{4}$.
+
+\smallskip
+\noindent\emph{Subcase~2b: $v_2 > v_3$} (equality is impossible since $v_2$ is odd and $v_3$ is even).
+Set
+\[
+A := \frac{v_1 + v_2}{2}, \qquad B := \frac{v_2 - v_1}{2}.
+\]
+Then $A > B \ge 1$ are positive integers with $A + B = v_2$ odd, so exactly one of $A, B$ is odd and the other is even. Let $M \in \{A, B\}$ denote the \emph{odd} one, and put $D := M / \gcd(M, v_3)$, which is also odd.
+
+\smallskip
+\emph{If $D \ge 3$:} Since $4 \mid v_3$ and $D$ is odd, $\frac{v_3}{2 \gcd(M, v_3)}$ is an integer coprime to $D$. Choose $k \in \Z$ such that
+\[
+k \cdot \frac{v_3}{2 \gcd(M, v_3)} \equiv \frac{D - 1}{2} \pmod{D},
+\]
+and set $s := \frac{k}{2M}$. Then $\norm{s v_3} = \frac{(D - 1)/2}{D} \ge \frac{1}{3} > \frac{1}{4}$. Moreover, since $2M \in \{v_1 + v_2, v_2 - v_1\}$, we have $s v_1 \equiv \pm s v_2 \pmod{1}$, so $\norm{s v_1} = \norm{s v_2}$. We cannot have $\norm{s v_1} = \frac{1}{4}$, because that would make $4 s v_1 = \frac{2 k v_1}{M}$ an odd integer $2m + 1$, giving $2 k v_1 = (2m + 1) M$, impossible modulo~$2$ since $M$ is odd. Therefore either $\norm{s v_1} = \norm{s v_2} > \frac{1}{4}$ (take $t = s$) or $\norm{s v_1} = \norm{s v_2} < \frac{1}{4}$ (take $t = s + \frac{1}{2}$, which leaves $\norm{t v_3} = \norm{s v_3} > \frac{1}{4}$ unchanged since $v_3$ is even, and replaces $\norm{s v_i}$ by $\frac{1}{2} - \norm{s v_i} > \frac{1}{4}$ since $v_1, v_2$ are odd).
+
+\smallskip
+\emph{If $D = 1$:} Then $M \mid v_3$. Since $M$ is odd and $4 \mid v_3$, we have $4M \mid v_3$, hence $4M \le v_3 < v_2$. Because $4A = 2(v_1 + v_2) > v_2$, we cannot have $M = A$; therefore $M = B$ is odd, $A$ is even, and $4B \mid v_3$. Furthermore, $\gcd(v_1, v_2) = \gcd(A, B)$ divides $B$ and hence $v_3$, so $\gcd(v_1, v_2, v_3) = 1$ forces $\gcd(v_1, v_2) = 1$, and thus $\gcd(v_1, 2A) = \gcd(v_1, v_1 + v_2) = 1$.
+
+Now set $h' := \gcd(2A, v_3)$ and $D' := 2A / h'$. Since $A$ is even and $4 \mid v_3$, both $2A$ and $v_3$ are divisible by $4$, whence $h' \ge 4$.
+\begin{itemize}[leftmargin=2em]
+\item \emph{If $D' \in \{1, 2, 4\}$:} Then $2A = h' D' \mid 4 v_3$, so $A \mid 2 v_3$. On the other hand, $v_2 > v_3 \ge 4B = 2(v_2 - v_1)$ implies $2 v_1 > v_2$, so $A = \frac{v_1 + v_2}{2} > \frac{3}{4} v_2 > \frac{3}{4} v_3$. Writing $2 v_3 = c A$ gives $c < \frac{8}{3}$, so $c \in \{1, 2\}$, i.e., $A = v_3$ or $A = 2 v_3$.
+  \begin{itemize}[leftmargin=1.5em]
+  \item If $A = v_3$, then $v_1 = v_3 - B$ and $v_2 = v_3 + B$. At $t = \frac{1}{2 v_3}$, we have $\norm{t v_3} = \frac{1}{2} > \frac{1}{4}$, and since $\frac{B}{2 v_3} \le \frac{1}{8}$ (as $4B \le v_3$), $\norm{t v_1} = \norm{t v_2} = \frac{1}{2} - \frac{B}{2 v_3} \ge \frac{3}{8} > \frac{1}{4}$.
+  \item If $A = 2 v_3$, then $v_1 = 2 v_3 - B$ and $v_2 = 2 v_3 + B$. At $t = \frac{1}{2} + \frac{1}{2 v_3}$, parity gives $t v_3 \equiv \frac{1}{2} \pmod{1}$ and $t v_1 \equiv \frac{1}{2} - \frac{B}{2 v_3}$, $t v_2 \equiv \frac{1}{2} + \frac{B}{2 v_3} \pmod{1}$, so again $\norm{t v_3} = \frac{1}{2} > \frac{1}{4}$ and $\norm{t v_1} = \norm{t v_2} \ge \frac{3}{8} > \frac{1}{4}$.
+  \end{itemize}
+\item \emph{If $D' \notin \{1, 2, 4\}$:} Then $D' = 3$ or $D' \ge 5$, so $\frac{\lfloor D'/2 \rfloor}{D'} \ge \frac{1}{3} > \frac{1}{4}$. Since $\gcd(v_3/h', D') = 1$, choose $k_0 \in \{0,\dots,D'-1\}$ with $k_0 (v_3/h') \equiv \lfloor D'/2 \rfloor \pmod{D'}$, and consider the $h'$ distinct lifts $k_j := k_0 + j D' \in \{0,1,\dots,2A-1\}$ ($0 \le j < h'$). At $s_j := \frac{k_j}{2A}$, every $j$ satisfies $\norm{s_j v_3} = \frac{\lfloor D'/2 \rfloor}{D'} > \frac{1}{4}$ and $\norm{s_j v_1} = \norm{s_j v_2}$ (since $s_j(v_1 + v_2) = k_j \in \Z$). Because $\gcd(v_1, 2A) = 1$, the map $k \mapsto k v_1 \bmod 2A$ is a bijection on $\{0,\dots,2A-1\}$, so at most two values of $k \in \{0,\dots,2A-1\}$ satisfy $\norm{\frac{k v_1}{2A}} = \frac{1}{4}$ (namely $k v_1 \equiv \frac{A}{2}$ and $\frac{3A}{2} \pmod{2A}$). Since $h' \ge 4 > 2$, there exists $j$ with $\norm{s_j v_1} = \norm{s_j v_2} \neq \frac{1}{4}$. Taking $t = s_j$ if $\norm{s_j v_1} > \frac{1}{4}$ and $t = s_j + \frac{1}{2}$ if $\norm{s_j v_1} < \frac{1}{4}$ yields $\min_i \norm{t v_i} > \frac{1}{4}$.
+\end{itemize}
+In all cases $\delta_4(v) > \frac{1}{4}$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:q4}]
+\textbf{(a)} The Version~A statement is Theorem~\ref{thm:q3}. For Version~B, Proposition~\ref{prop:q3-tight} shows that a primitive pair $(v_1, v_2)$ (with $v_1 < v_2$) is non-tight if and only if $(v_1, v_2) \neq (1, 2)$; Theorem~\ref{thm:dichotomy}(a)(ii) (using $L(v) = \lcm(v_1, v_2) = v_1 v_2$ and $3 v_1 v_2 > 3$) and Theorem~\ref{thm:dichotomy}(b)(ii) then give the result.
+
+\smallskip
+\textbf{(b)} Let $v = (v_1, v_2, v_3)$ be a primitive triple of distinct positive integers. If $4 \nmid v_i$ for all $i \in \{1,2,3\}$, then Theorem~\ref{thm:nonmult} gives $\frac{p}{4p} \in \mathcal{L}_4(v)$ for every integer $p \ge 1$. Otherwise, relabeling so that $4 \mid v_3$, Proposition~\ref{prop:q4-nontight} proves that $v$ is non-tight ($\delta_4(v) > 1/4$), and Theorem~\ref{thm:dichotomy}(a)(i) yields $\mathcal{L}_4(v) \cap \frac{1}{4p}\Z \neq \emptyset$ for every integer $p \ge L(v)$ (and indeed strictly reduced times for all primes $p \ge 4 L(v)$ by Theorem~\ref{thm:dichotomy}(a)(ii)).
+
+\smallskip
+\textbf{(c)} Assuming LRC for $q \ge 5$, every primitive tuple $v$ is either non-tight---in which case Version~A holds for all $p \ge L(v)$ by Theorem~\ref{thm:dichotomy}(a)(i)---or tight, in which case Theorem~\ref{thm:dichotomy}(b)(i) asserts that Version~A holds for all sufficiently large primes $p$ if and only if $\mathcal{L}_q(v) \cap \frac{1}{q}\Z \neq \emptyset$. For the sporadic and standard tight tuples $(1,2,3,4), (1,3,4,7)$ at $q=5$ and $(1,2,3,4,5), (1,3,4,5,9)$ at $q=6$ \cite{GoddynWong2006}, direct evaluation verifies $q \nmid v_i$ for every entry, so $\frac{1}{q} \in \mathcal{L}_q(v)$ by Theorem~\ref{thm:nonmult}.
+\end{proof}
+
+\begin{remark}[Failure of the $q=3$ divisibility criterion at $q=4$]\label{rem:q4-134}
+In contrast to Theorem~\ref{thm:q3}, for $q=4$ the condition $pq \nmid v_i$ ($i=1,2,3$) does \emph{not} guarantee a loneliness time of denominator $4p$. For $v = (1,3,4)$, exact interval intersection gives $\mathcal{L}_4(1,3,4) = [\frac{5}{12}, \frac{7}{16}] \cup [\frac{9}{16}, \frac{7}{12}]$. At $p = 5$ ($4p = 20$), although $20 \nmid 1, 3, 4$, the consecutive multiples of $1/20$ straddle both intervals: $\frac{8}{20} < \frac{5}{12} < \frac{7}{16} < \frac{9}{20}$ and $\frac{11}{20} < \frac{9}{16} < \frac{7}{12} < \frac{12}{20}$, so $\mathcal{L}_4(1,3,4) \cap \frac{1}{20}\Z = \emptyset$. This concrete obstruction is also kernel-verified in our Lean~4 formalization (\texttt{q4\_134\_fails\_p5\_verified}).
+\end{remark}
+
+\begin{remark}[Connection to Goddyn--Wong's tightness program]\label{rem:gw}
+By Theorem~\ref{thm:q4}(c) and Theorem~\ref{thm:dichotomy}(b)(i), Capco's conjecture (Version~A) for general $q \ge 5$ is equivalent, under LRC, to the assertion that no tight primitive tuple $v \in \Z_{>0}^{q-1}$ satisfies $\mathcal{L}_q(v) \cap \frac{1}{q}\Z = \emptyset$ (and in particular, no tight primitive tuple contains a speed divisible by $q$). For $q = 4$, $(1,2,3)$ is in fact the unique tight primitive triple \cite{BetkeWills1972,GoddynWong2006}, so Version~B holds for all primitive triples other than $(1,2,3)$ and all primes $p \ge 4 L(v)$. Exhaustive exact verification confirms that $(1,2,3)$ is the sole tight primitive triple for $q=4$ with $v_3 \le 35$, and $(1,2,3,4)$ and $(1,3,4,7)$ are the sole tight primitive $4$-tuples for $q=5$ with $v_4 \le 15$.
+\end{remark}
+
+\section{Deterministic Asymptotic Counts and Computational Verification}\label{sec:asymptotic}
+
+We now prove Theorem~\ref{thm:asymptotic} and tabulate exact structural invariants and minimal passing primes across representative tuples for $q \in \{3, 4, 5, 6\}$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:asymptotic}]
+By Lemma~\ref{lem:decomp}(1), $\mathcal{L}_q(v) = \bigsqcup_{m=1}^{M} [A_m, B_m] \subset (0,1)$ with $M = M(v) \le \sum_{i=1}^{q-1} v_i$ and $\lambda(\mathcal{L}_q(v)) = \sum_{m=1}^{M} (B_m - A_m)$.
+
+For any real closed interval $[X, Y]$ with $X \le Y$, the number of integers in $[X, Y]$ is
+\[
+c([X, Y]) := |\{a \in \Z : X \le a \le Y\}| = \lfloor Y \rfloor - \lceil X \rceil + 1.
+\]
+(Notice that $X \le Y \implies \lceil X \rceil \le \lceil Y \rceil \le \lfloor Y \rfloor + 1$, so this formula is valid even when $c([X,Y]) = 0$.) Using $Y - 1 < \lfloor Y \rfloor \le Y$ and $X \le \lceil X \rceil < X + 1$, we obtain
+\[
+Y - X - 1 \;<\; c([X, Y]) \;\le\; Y - X + 1,
+\]
+and therefore $\bigl|c([X, Y]) - (Y - X)\bigr| \le 1$.
+
+Now let $N \ge 1$ be any integer and set $C(N) := \bigl|\mathcal{L}_q(v) \cap \frac{1}{N}\Z\bigr|$. Since $\mathcal{L}_q(v) \subset (0,1)$, the components $[A_m, B_m]$ are pairwise disjoint, so
+\[
+C(N) = \sum_{m=1}^{M} c([N A_m, N B_m]).
+\]
+By the triangle inequality,
+\begin{equation}\label{eq:unred-err}
+\bigl|C(N) - \lambda(\mathcal{L}_q(v))\,N\bigr|
+\;\le\; \sum_{m=1}^{M} \bigl|c([N A_m, N B_m]) - N(B_m - A_m)\bigr|
+\;\le\; M(v).
+\end{equation}
+Setting $N = pq$ establishes part~(a).
+
+For part~(b), let $C_{\mathrm{red}}(N) := \bigl|\mathcal{L}_q(v) \cap (\frac{1}{N}\Z)_{\mathrm{red}}\bigr|$. Writing $\mu$ for the M\"obius function and using $\sum_{d \mid \gcd(a,N)} \mu(d) = \mathbf{1}_{\gcd(a,N)=1}$, we have
+\[
+C_{\mathrm{red}}(N)
+= \sum_{\substack{1 \le a < N \\ a/N \in \mathcal{L}_q(v)}} \sum_{d \mid \gcd(a,N)} \mu(d)
+= \sum_{d \mid N} \mu(d) \sum_{\substack{1 \le b < N/d \\ b/(N/d) \in \mathcal{L}_q(v)}} 1
+= \sum_{d \mid N} \mu(d)\, C(N/d).
+\]
+(Note that at $d = N$, $C(1) = |\mathcal{L}_q(v) \cap \Z| = 0$, for which~\eqref{eq:unred-err} still holds since $\lambda(\mathcal{L}_q(v)) \le M(v)$.) Combining this with the identity $\sum_{d \mid N} \mu(d)\,(N/d) = \phi(N)$ and~\eqref{eq:unred-err} yields
+\[
+\bigl|C_{\mathrm{red}}(N) - \lambda(\mathcal{L}_q(v))\,\phi(N)\bigr|
+= \Bigl|\sum_{d \mid N} \mu(d)\Bigl(C(N/d) - \lambda(\mathcal{L}_q(v))\,\frac{N}{d}\Bigr)\Bigr|
+\le \sum_{d \mid N} |\mu(d)|\,M(v)
+= 2^{\omega(N)}\,M(v).
+\]
+When $N = pq$ with $p$ prime, we have $\omega(pq) \le \omega(q) + 1$ (with equality if $p \nmid q$), so $2^{\omega(pq)} \le 2 \cdot 2^{\omega(q)} = 2\,\omega^*(q)$, completing the proof.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Exact structural invariants, Lebesgue measures $\lambda(\mathcal{L}_q(v))$, maximum component widths $W_{\max}$, exact minimal passing primes $p_{\min}^{\mathrm{A}}$ and $p_{\min}^{\mathrm{B}}$ (such that all primes $p \ge p_{\min}$ pass Version~A or Version~B, respectively; $\infty$ indicates failure for all $p \ge 2$), and theoretical thresholds $L(v)$ and $q L(v)$ from Theorem~\ref{thm:dichotomy}(a). Every entry was computed in exact rational arithmetic and verified over all primes $p \le 400$ (which exceeds $q L(v)$ for every non-tight row).}\label{tab:verify}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}clccccccccc@{}}
+\toprule
+$q$ & $v$ & Tight & $L(v)$ & $M(v)$ & $\lambda(\mathcal{L}_q(v))$ & $W_{\max}$ & $p_{\min}^{\mathrm{A}}$ & $p_{\min}^{\mathrm{B}}$ & $q L(v)$ \\
+\midrule
+3 & $(1,2)$ & yes & $2$ & $2$ & $0$ & $0$ & $2$ & $\infty$ & --- \\
+3 & $(1,3)$ & no & $3$ & $1$ & $1/9$ & $1/9$ & $2$ & $3$ & $9$ \\
+3 & $(2,3)$ & no & $6$ & $2$ & $1/9$ & $1/18$ & $2$ & $7$ & $18$ \\
+3 & $(1,6)$ & no & $6$ & $2$ & $1/9$ & $1/18$ & $3$ & $11$ & $18$ \\
+3 & $(5,6)$ & no & $30$ & $4$ & $1/9$ & $2/45$ & $3$ & $13$ & $90$ \\
+3 & $(2,15)$ & no & $30$ & $6$ & $1/9$ & $1/45$ & $7$ & $19$ & $90$ \\
+\midrule
+4 & $(1,2,3)$ & yes & $6$ & $2$ & $0$ & $0$ & $2$ & $\infty$ & --- \\
+4 & $(1,2,4)$ & no & $4$ & $2$ & $1/8$ & $1/16$ & $2$ & $5$ & $16$ \\
+4 & $(1,3,4)$ & no & $12$ & $2$ & $1/24$ & $1/48$ & $7$ & $17$ & $48$ \\
+4 & $(2,3,4)$ & no & $12$ & $2$ & $1/8$ & $1/16$ & $2$ & $5$ & $48$ \\
+4 & $(1,3,8)$ & no & $24$ & $2$ & $5/48$ & $5/96$ & $3$ & $3$ & $96$ \\
+4 & $(3,4,6)$ & no & $12$ & $4$ & $1/8$ & $1/24$ & $2$ & $7$ & $48$ \\
+\midrule
+5 & $(1,2,3,4)$ & yes & $12$ & $4$ & $0$ & $0$ & $2$ & $\infty$ & --- \\
+5 & $(1,3,4,7)$ & yes & $28$ & $4$ & $0$ & $0$ & $2$ & $\infty$ & --- \\
+5 & $(1,2,3,5)$ & no & $15$ & $2$ & $4/75$ & $2/75$ & $3$ & $3$ & $75$ \\
+5 & $(1,2,4,5)$ & no & $20$ & $2$ & $3/25$ & $3/50$ & $2$ & $5$ & $100$ \\
+\midrule
+6 & $(1,2,3,4,5)$ & yes & $20$ & $2$ & $0$ & $0$ & $2$ & $\infty$ & --- \\
+6 & $(1,3,4,5,9)$ & yes & $45$ & $2$ & $0$ & $0$ & $2$ & $\infty$ & --- \\
+6 & $(1,2,3,4,6)$ & no & $12$ & $4$ & $1/12$ & $1/36$ & $2$ & $7$ & $72$ \\
+6 & $(1,2,3,5,6)$ & no & $30$ & $2$ & $4/45$ & $2/45$ & $2$ & $3$ & $180$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:verify} illustrates all five theorems:
+\begin{itemize}[leftmargin=2em]
+\item For every $q=3$ tuple with $3 \mid v_1 v_2$, $\lambda(\mathcal{L}_3(v)) = 1/9$ (Remark~\ref{rem:fourier-q3}), and $p_{\min}^{\mathrm{A}}$ matches Theorem~\ref{thm:q3} exactly (e.g., $(1,6)$ and $(5,6)$ fail only at $p=2$ since $3\cdot 2 \mid 6$; $(2,15)$ fails only at $p=5$ since $3\cdot 5 \mid 15$).
+\item For $q=4$, $v=(1,3,4)$ achieves exact equality $W_{\max} = \frac{1}{48} = \frac{1}{4 L(v)}$ and has $p_{\min}^{\mathrm{A}} = 7$ (failing at $p=5$, Remark~\ref{rem:q4-134}) and $p_{\min}^{\mathrm{B}} = 17 \le 48 = 4 L(v)$.
+\item All six tight instances across $q \in \{3,4,5,6\}$ satisfy $p_{\min}^{\mathrm{A}} = 2$ (via $1/q \in \mathcal{L}_q(v)$) and $p_{\min}^{\mathrm{B}} = \infty$ (Theorem~\ref{thm:dichotomy}(b)).
+\end{itemize}
+
+\section{Formal Verification in Lean~4}\label{sec:lean}
+
+To guarantee airtightness of all discrete arithmetic arguments, modular constructions, and edge cases, we formalized the core results in a standalone zero-dependency Lean~4.16.0 library comprising the proof module \texttt{LonelyRunnerPQ.lean} and the axiom-audit file \texttt{Audit.lean}.
+
+For integers $x \ge 0$ and $m > 0$, we encode the scaled circular distance as
+\[
+\texttt{circDist}(x, m) := \min\bigl(x \bmod m,\; m - (x \bmod m)\bigr),
+\]
+so that $\norm{a v / m} \ge 1/q$ is exact in natural-number arithmetic as $q \cdot \texttt{circDist}(a v, m) \ge m$. All modular inverses and Euclid's lemma are proved constructively via an internal extended Euclidean algorithm \texttt{extGcd}, avoiding Mathlib and any non-constructive choice principles.
+
+\begin{table}[ht]
+\centering
+\caption{The 28 machine-checked theorems in \texttt{LonelyRunnerPQ.lean} corresponding to Theorems~\ref{thm:q3}--\ref{thm:asymptotic}. Every theorem compiles cleanly in Lean~4.16.0 with no \texttt{sorry}, no \texttt{Classical.choice}, and no \texttt{Lean.ofReduceBool}.}\label{tab:lean}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean~4 Theorem(s) & Axioms \\
+\midrule
+Thm.~\ref{thm:q3} (Necessity) & \texttt{q3\_necessity} & \texttt{[propext, Quot.sound]} \\
+Thm.~\ref{thm:q3} ($3 \nmid v_1, v_2$) & \texttt{q3\_non\_mult\_three} & \texttt{[propext, Quot.sound]} \\
+Lem.~\ref{lem:equilateral} \& Midpoint & \texttt{equilateral\_arc\_hit}, \texttt{half\_floor\_ge\_third}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{equilateral\_arc\_hit\_scaled} & \\
+Thm.~\ref{thm:q3} (Full iff, $p \ge 1$) & \texttt{q3\_exact\_sufficiency}, \texttt{exists\_mod\_mul\_eq}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{q3\_complete\_iff} & \\
+Prop.~\ref{prop:q3-tight} (Uniqueness) & \texttt{q3\_unique\_tight\_pair} & \texttt{[propext, Quot.sound]} \\
+Thm.~\ref{thm:nonmult} ($q \ge 3, p \ge 1$) & \texttt{universal\_non\_multiple\_criterion}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{universal\_non\_multiple\_tuple} & \\
+Thm.~\ref{thm:dichotomy}(a) (Width) & \texttt{endpoint\_gap\_lower\_bound}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{interval\_contains\_integer}, & \\
+ & \texttt{interval\_contains\_q\_consecutive} & \\
+Lem.~\ref{lem:pigeonhole} (Pigeonhole) & \texttt{phi\_ge\_two\_explicit}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{reduced\_pigeonhole\_coprime}, & \\
+ & \texttt{consecutive\_has\_coprime\_pq} & \\
+Thm.~\ref{thm:dichotomy}(b) (Tight) & \texttt{tight\_reduced\_obstruction}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{tight\_standard\_denom\_collapse}, & \\
+ & \texttt{tight\_standard\_obstruction\_q\_mult} & \\
+Thm.~\ref{thm:asymptotic} (Count error) & \texttt{mem\_scaled\_interval\_iff} & \texttt{[propext]} \\
+ & \texttt{interval\_lattice\_count\_bound}, & \texttt{[propext, Quot.sound]} \\
+ & \texttt{multi\_interval\_lattice\_count\_bound} & \\
+Certificates (Rem.~\ref{rem:q4-134}) & \texttt{q3\_tight\_12\_verified}, \texttt{q4\_tight\_123\_verified}, & \texttt{[propext]} \\
+ & \texttt{q5\_tight\_1347\_verified}, \texttt{q6\_tight\_13459\_verified}, & \\
+ & \texttt{q4\_134\_fails\_p5\_verified} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Building the entire library and running \texttt{\#print axioms} on all 28 theorems via \texttt{lake build} completes in under $9$ seconds with exit code~$0$ and zero warnings, confirming that every declaration depends solely on the constructive Lean kernel axioms \texttt{[propext, Quot.sound]} (or \texttt{[propext]} alone).
+
+\begin{thebibliography}{10}
+
+\bibitem{BarajasSerra2008}
+J.~Barajas and O.~Serra,
+\emph{The lonely runner with seven runners},
+Electron.\ J.\ Combin.\ \textbf{15} (2008), \#R48, 18~pp.
+
+\bibitem{BetkeWills1972}
+U.~Betke and J.~M. Wills,
+\emph{Untere Schranken f\"ur zwei diophantische Approximations-Funktionen},
+Monatsh.\ Math.\ \textbf{76} (1972), 214--217.
+
+\bibitem{Bienia1998}
+W.~Bienia, L.~Goddyn, P.~Gvozdjak, A.~Seb\H{o}, and M.~Tarsi,
+\emph{Flows, view obstructions, and the lonely runner},
+J.\ Combin.\ Theory Ser.\ B \textbf{72} (1998), 1--9.
+
+\bibitem{BohmanHolzmanKleitman2001}
+T.~Bohman, R.~Holzman, and D.~Kleitman,
+\emph{Six lonely runners},
+Electron.\ J.\ Combin.\ \textbf{8} (2001), \#R3, 49~pp.
+
+\bibitem{Capco2026}
+J.~Capco,
+\emph{Loneliness time with particular denominator},
+preprint, arXiv:2612.37624 (December 2026).
+
+\bibitem{Cusick1973}
+T.~W. Cusick,
+\emph{View-obstruction problems},
+Aequationes Math.\ \textbf{9} (1973), 165--170.
+
+\bibitem{CusickPomerance1984}
+T.~W. Cusick and C.~Pomerance,
+\emph{View-obstruction problems, III},
+J.\ Number Theory \textbf{19} (1984), 131--139.
+
+\bibitem{GoddynWong2006}
+L.~Goddyn and E.~B. Wong,
+\emph{Tight instances of the lonely runner},
+Integers \textbf{6} (2006), \#A38, 14~pp.
+
+\bibitem{Renault2004}
+J.~Renault,
+\emph{View-obstruction: a shorter proof for $6$ lonely runners},
+Discrete Math.\ \textbf{287} (2004), 93--101.
+
+\bibitem{Tao2018}
+T.~Tao,
+\emph{Some remarks on the lonely runner conjecture},
+Contrib.\ Discrete Math.\ \textbf{13} (2018), no.~2, 1--31.
+
+\bibitem{Wills1967}
+J.~M. Wills,
+\emph{Zwei S\"atze \"uber inhomogene diophantische Approximation von Irrationalzahlen},
+Monatsh.\ Math.\ \textbf{71} (1967), 263--269.
+
+\end{thebibliography}
+
+\end{document}

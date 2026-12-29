@@ -1,0 +1,6 @@
+name = "lonely_runner_pq"
+version = "0.1.0"
+defaultTargets = ["LonelyRunnerPQ", "LonelyRunnerPQ.Audit"]
+
+[[lean_lib]]
+name = "LonelyRunnerPQ"
